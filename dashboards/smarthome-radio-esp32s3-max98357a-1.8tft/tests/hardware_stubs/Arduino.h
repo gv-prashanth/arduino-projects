@@ -2,6 +2,7 @@
 #include <cassert>
 #include <cstdint>
 #include <cstdio>
+#include <vector>
 
 #define OUTPUT 1
 #define INPUT 0
@@ -15,6 +16,12 @@ struct State {
   int bulkFrames = 0, fills = 0, messages = 0;
   int frameWidth = 0, frameHeight = 0, readBits = 0;
   int width = 0, height = 0, setupCalls = 0;
+  int tftInstances = 0, lovyanInstances = 0;
+  int spiHost = -1, spiMode = -1, writeFrequency = 0, readFrequency = 0, dmaChannel = -2;
+  int spiClock = -2, spiMosi = -2, spiMiso = -2, spiDc = -2, spiCs = -2, spiReset = -2;
+  int nativeWidth = 0, nativeHeight = 0, colorDepth = 0;
+  bool initOK = true;
+  std::vector<uint8_t> firstWireBytes;
   bool setupMismatch = false, pinMismatch = false, wrongController = false, wrongGeometry = false, byteSwap = false;
 };
 inline State& state() { static State value; return value; }

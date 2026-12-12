@@ -21,15 +21,17 @@ def main():
         ("input", "c++11", []),
         ("touch_calibration", "c++11", []),
         ("touch_session", "c++11", []),
-        ("touch_resistive", "c++11", ["-I", str(root / "tests" / "touch_resistive_stubs")]),
+        ("touch_resistive", "c++11", ["-DRADIO_DISPLAY=1", "-I", str(root / "tests" / "touch_resistive_stubs")]),
+        ("touch_resistive_spi", "c++11", ["-I", str(root / "tests" / "touch_resistive_stubs")]),
         ("touch_resistive_compact", "c++11", ["-DRADIO_DISPLAY=2", "-I", str(root / "tests" / "touch_resistive_stubs")]),
-        ("touch_resistive_disabled", "c++11", ["-DRADIO_TOUCH_ENABLED=0", "-I", str(root / "tests" / "touch_resistive_stubs")]),
-        ("touch_hardware", "c++11", ["-DRADIO_TOUCH_BACKEND=2", "-I", str(root / "tests" / "touch_hardware_stubs")]),
-        ("touch_hardware_configured", "c++11", ["-DRADIO_TOUCH_BACKEND=2", "-DRADIO_TOUCH_XPT2046_CS=47",
+        ("touch_resistive_disabled", "c++11", ["-DRADIO_DISPLAY=1", "-DRADIO_TOUCH_ENABLED=0", "-I", str(root / "tests" / "touch_resistive_stubs")]),
+        ("touch_hardware", "c++11", ["-DRADIO_DISPLAY=1", "-DRADIO_TOUCH_BACKEND=2", "-I", str(root / "tests" / "touch_hardware_stubs")]),
+        ("touch_hardware_configured", "c++11", ["-DRADIO_DISPLAY=1", "-DRADIO_TOUCH_BACKEND=2", "-DRADIO_TOUCH_XPT2046_CS=47",
             "-DRADIO_TOUCH_SPI_SCLK=41", "-DRADIO_TOUCH_SPI_MOSI=39", "-DRADIO_TOUCH_SPI_MISO=40",
             "-I", str(root / "tests" / "touch_hardware_stubs")]),
         ("touch_hardware_compact", "c++11", ["-DRADIO_DISPLAY=2", "-I", str(root / "tests" / "touch_hardware_stubs")]),
-        ("touch_hardware_disabled", "c++11", ["-DRADIO_TOUCH_ENABLED=0", "-I", str(root / "tests" / "touch_hardware_stubs")]),
+        ("touch_hardware_spi", "c++11", ["-I", str(root / "tests" / "touch_hardware_stubs")]),
+        ("touch_hardware_disabled", "c++11", ["-DRADIO_DISPLAY=1", "-DRADIO_TOUCH_ENABLED=0", "-I", str(root / "tests" / "touch_hardware_stubs")]),
         ("wifi_portal", "c++11", []),
         ("catalog_state", "c++11", []),
         ("navigation_state", "c++11", []),
@@ -41,14 +43,20 @@ def main():
         ("listening_ui", "c++11", []),
         ("proportional_text", "c++11", ["-I", str(root / "tests" / "display_stubs")]),
         ("display_profile", "c++11", []),
-        ("display_hardware", "c++11", ["-I", str(root / "tests" / "hardware_stubs")]),
+        ("display_profile_parallel", "c++11", ["-DRADIO_DISPLAY=1", "-DEXPECTED_RADIO_DISPLAY=1"]),
+        ("display_profile_compact", "c++11", ["-DRADIO_DISPLAY=2", "-DEXPECTED_RADIO_DISPLAY=2"]),
+        ("display_spi_hardware", "c++11", ["-I", str(root / "tests" / "hardware_stubs")]),
+        ("display_hardware", "c++11", ["-DRADIO_DISPLAY=1", "-I", str(root / "tests" / "hardware_stubs")]),
         ("display_hardware_compact", "c++11", ["-DRADIO_DISPLAY=2", "-I", str(root / "tests" / "hardware_stubs")]),
         ("frame_canvas", "c++11", ["-I", str(root / "tests" / "canvas_stubs")]),
+        ("frame_canvas_parallel", "c++11", ["-DRADIO_DISPLAY=1", "-I", str(root / "tests" / "canvas_stubs")]),
         ("frame_canvas_compact", "c++11", ["-DRADIO_DISPLAY=2", "-I", str(root / "tests" / "canvas_stubs")]),
         ("listening_screen", "c++11", ["-DRADIO_DISPLAY=2", "-I", str(root / "tests" / "display_stubs")]),
         ("large_listening_screen", "c++11", ["-DRADIO_DISPLAY=1", "-I", str(root / "tests" / "display_stubs")]),
+        ("large_listening_screen_spi", "c++11", ["-DRADIO_DISPLAY=3", "-I", str(root / "tests" / "display_stubs")]),
         ("radio_app", "c++17", ["-DRADIO_DISPLAY=2", "-I", str(root / "tests" / "display_stubs")]),
         ("radio_app_large", "c++17", ["-DRADIO_DISPLAY=1", "-I", str(root / "tests" / "display_stubs")]),
+        ("radio_app_spi", "c++17", ["-DRADIO_DISPLAY=3", "-I", str(root / "tests" / "display_stubs")]),
     ]
     for api in range(4):
         tests.append(("audio_service_api" + str(api), "c++17", [
@@ -71,6 +79,7 @@ def main():
     else:
         print("Network JSON tests skipped: run 'pio run' once to install pinned ArduinoJson.")
     with tempfile.TemporaryDirectory(prefix="gts-radio-tests-") as temporary:
+        large_frames = {}
         for name, standard, extra in tests:
             print("Checking " + name, flush=True)
             executable = str(Path(temporary) / name)
@@ -81,17 +90,39 @@ def main():
                 source_name = "audio_service"
             elif name.startswith("display_hardware"):
                 source_name = "display_hardware"
+            elif name.startswith("display_profile"):
+                source_name = "display_profile"
             elif name.startswith("touch_hardware"):
                 source_name = "touch_hardware"
             elif name.startswith("touch_resistive"):
                 source_name = "touch_resistive"
             elif name.startswith("frame_canvas"):
                 source_name = "frame_canvas"
+            elif name.startswith("large_listening_screen"):
+                source_name = "large_listening_screen"
             else:
-                source_name = "radio_app" if name == "radio_app_large" else name
+                source_name = "radio_app" if name in ("radio_app_large", "radio_app_spi") else name
             command += extra + [str(root / "tests" / (source_name + "_test.cpp")), "-o", executable]
             subprocess.run(command, check=True, cwd=root)
-            subprocess.run([executable], check=True, cwd=root)
+            run_args = [executable]
+            if name.startswith("large_listening_screen") or name in ("radio_app_large", "radio_app_spi"):
+                frames = Path(temporary) / (name + "-frames")
+                frames.mkdir()
+                large_frames[name] = frames
+                run_args.append(str(frames) + os.sep)
+            subprocess.run(run_args, check=True, cwd=root)
+        print("Comparing SPI and parallel 2.4-inch screen pixels", flush=True)
+        for parallel_name, spi_name in (("large_listening_screen", "large_listening_screen_spi"),
+                                       ("radio_app_large", "radio_app_spi")):
+            parallel_frames = large_frames[parallel_name]
+            spi_frames = large_frames[spi_name]
+            names = sorted(path.name for path in parallel_frames.glob("*.ppm"))
+            if not names or names != sorted(path.name for path in spi_frames.glob("*.ppm")):
+                raise RuntimeError("Large display pixel comparison did not render matching cases")
+            for name in names:
+                if (parallel_frames / name).read_bytes() != (spi_frames / name).read_bytes():
+                    raise RuntimeError("SPI/parallel layout differs in " + name)
+            print("Matched " + str(len(names)) + " screen renders for " + parallel_name, flush=True)
         print("Checking unsupported display profile fails explicitly", flush=True)
         unsupported_display = compiler + ["-std=c++11", "-DRADIO_DISPLAY=99", "-x", "c++", "-c", "-",
                                           "-I", str(root), "-o", str(Path(temporary) / "unsupported-display.o")]

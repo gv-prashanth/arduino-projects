@@ -44,12 +44,25 @@ def main():
 extern unsigned long librarySetup();
 static_assert(RadioDisplay::ScreenWidth == EXPECTED_WIDTH, "Wrong display selection");
 static_assert(RadioDisplay::ScreenHeight == EXPECTED_HEIGHT, "Wrong display selection");
-int main() { return librarySetup() == USER_SETUP_ID ? 0 : 1; }
+#if RADIO_DISPLAY == RADIO_DISPLAY_SPI_24
+constexpr unsigned long expectedSetup = 3;
+#else
+constexpr unsigned long expectedSetup = USER_SETUP_ID;
+#endif
+int main() { return librarySetup() == expectedSetup ? 0 : 1; }
 ''')
         library_source = library / "display.cpp"
         library_source.write_text('''// Configuration must arrive through build_opt.h, not a local include.
-#ifndef USER_SETUP_LOADED
+#ifndef RADIO_DISPLAY
 #error "Display library did not receive the project configuration"
+#endif
+#if RADIO_DISPLAY == RADIO_DISPLAY_SPI_24
+#if defined(USER_SETUP_LOADED) || defined(ILI9341_DRIVER) || defined(ST7735_DRIVER) || defined(TFT_PARALLEL_8_BIT)
+#error "The LovyanGFX profile activated a TFT_eSPI driver"
+#endif
+#else
+#ifndef USER_SETUP_LOADED
+#error "The TFT_eSPI profile did not receive its forced setup"
 #endif
 #if RADIO_DISPLAY == RADIO_DISPLAY_TFT_SHIELD_24
 #ifndef ILI9341_DRIVER
@@ -66,10 +79,17 @@ int main() { return librarySetup() == USER_SETUP_ID ? 0 : 1; }
 #error "Both display drivers selected"
 #endif
 #endif
-unsigned long librarySetup() { return USER_SETUP_ID; }
+#endif
+unsigned long librarySetup() {
+#if RADIO_DISPLAY == RADIO_DISPLAY_SPI_24
+return 3;
+#else
+return USER_SETUP_ID;
+#endif
+}
 ''')
         for standard in ("c++11", "c++17"):
-            for profile, width, height in ((1, 320, 240), (2, 160, 128)):
+            for profile, width, height in ((1, 320, 240), (2, 160, 128), (3, 320, 240)):
                 executable = directory / (standard + "-" + str(profile))
                 command = compiler + ["-std=" + standard, "-Wall", "-Wextra", "-Werror", "-pedantic"]
                 command += options + ["-DRADIO_DISPLAY=" + str(profile),
@@ -84,7 +104,7 @@ unsigned long librarySetup() { return USER_SETUP_ID; }
         c_source.write_text("int radio_header_c_check(void) { return 0; }\n")
         assembly = directory / "plain.S"
         assembly.write_text(".text\n")
-        for profile in (1, 2):
+        for profile in (1, 2, 3):
             selection = ["-DRADIO_DISPLAY=" + str(profile)]
             run(c_compiler + ["-std=c11", "-Werror"] + options + selection +
                 ["-c", str(c_source), "-o", str(directory / ("plain-" + str(profile) + ".o"))], directory)

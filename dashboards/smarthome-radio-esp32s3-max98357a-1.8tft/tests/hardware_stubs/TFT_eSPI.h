@@ -1,5 +1,8 @@
 #pragma once
 #include "Arduino.h"
+#if RADIO_DISPLAY == 3
+#error "SPI ILI9341 must use its LovyanGFX adapter, not TFT_eSPI"
+#endif
 
 #ifdef ILI9341_DRIVER
 #define TFT_DRIVER 0x9341
@@ -21,6 +24,7 @@ class TFT_eSPI {
  public:
   TFT_eSPI() {
     auto& state = FakeHardware::state();
+    ++state.tftInstances;
     if (!state.width) state.width = RadioDisplay::ScreenWidth;
     if (!state.height) state.height = RadioDisplay::ScreenHeight;
   }

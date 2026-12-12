@@ -984,7 +984,7 @@ inline void beginTouch() {
   touchReadErrors = 0;
   touchContact = TouchContact{};
   gestureArmed = eventButtonDown = false;
-  if (!RadioDisplay::LargeDisplay) return;
+  if (!RADIO_TOUCH_ENABLED) return;
   touchHardwareReady = touchPanel.begin();
   if (!touchHardwareReady) {
     Serial.printf("touch: unavailable; %s; knob controls remain available\n", touchPanel.error());

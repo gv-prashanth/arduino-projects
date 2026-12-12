@@ -665,8 +665,11 @@ void calibratePanel(bool failSave = false) {
 }
 void testTouchHardwareSessionStorageAndLoop() {
   reset(); beginTouch();
-  if (!RadioDisplay::LargeDisplay) {
-    assert(!touchReady && !touchHardwareReady && !calibratingTouch()); return;
+  if (!RADIO_TOUCH_ENABLED) {
+    assert(!touchReady && !touchHardwareReady && !calibratingTouch() && touchPanel.begins == 0);
+    requestTouchCalibration();
+    assert(!calibratingTouch() && touchPanel.begins == 0 && touchPanel.reads == 0);
+    return;
   }
   installPage(20); playing(catalog->stations[0]);
   const Station playingBefore = playback.requested;
@@ -735,7 +738,7 @@ void beginControlTouch(int x, int y) {
   sampleTouch(true, rawTouchAt(x, y));
 }
 void testWholeControlTapsThroughRawPolling() {
-  if (!RadioDisplay::LargeDisplay) return;
+  if (!RADIO_TOUCH_ENABLED) return;
   // Tap from the icon end, middle and text end of both wide footer actions.
   for (int x : {14, 70, 138, 176, 235, 294}) {
     prepareCalibratedControls();
@@ -777,7 +780,7 @@ void testWholeControlTapsThroughRawPolling() {
   assert(ui.mode == FilterMode::Value);
 }
 void testDraggedContactsDoNotRetargetActions() {
-  if (!RadioDisplay::LargeDisplay) return;
+  if (!RADIO_TOUCH_ENABLED) return;
   for (bool returnToStart : {false, true}) {
     prepareCalibratedControls(); beginControlTouch(140, 225);
     sampleTouch(true, rawTouchAt(180, 225));

@@ -1,21 +1,25 @@
 # ESP32-S3 internet radio
 
-Internet radio for an ESP32S3-N16R8-DualUSB board, a MAX98357A I²S amplifier, a 2.4-inch parallel TFT shield or 1.8-inch ST7735 TFT, and a rotary encoder with a push button.
+Internet radio for an ESP32S3-N16R8-DualUSB board, a MAX98357A I²S amplifier, one of a 2.4-inch SPI ILI9341, a 2.4-inch parallel TFT shield or a 1.8-inch ST7735 TFT, and a rotary encoder with a push button.
 
 ## Select the display
 
 Open `DisplayProfile.h` and set the selection before compiling and uploading:
 
 ```cpp
-#define RADIO_DISPLAY RADIO_DISPLAY_TFT_SHIELD_24 // Default: 2.4-inch parallel shield
-// Use RADIO_DISPLAY_ST7735_18 for the original 1.8-inch SPI display.
+#define RADIO_DISPLAY RADIO_DISPLAY_SPI_24 // Default: 2.4-inch SPI ILI9341
+// Alternatives: RADIO_DISPLAY_TFT_SHIELD_24 or RADIO_DISPLAY_ST7735_18.
 ```
 
-The shield uses a native **320 × 240 landscape** layout with larger fonts, full location labels, five station rows, and more space for player titles, status messages, and Wi-Fi instructions. The ST7735 selection keeps the existing **160 × 128** layout and its original pins. Each firmware build initializes and drives only the selected display. Navigation is identical: Player Click opens Stations, Player Hold opens Settings, and Hold returns through nested screens. The display selection is a compile-time choice and is not stored in NVS.
+Select **one attached display**. Each build constructs and drives only its selected display backend; the profiles are not simultaneous displays. Both 2.4-inch displays reuse the same **320 × 240 landscape** framebuffer, fonts, colors, player, five station rows, Settings, filters and Wi-Fi screens. The ST7735 retains its **160 × 128** layout and original pins. Player Click opens Stations, Player Hold opens Settings, and Hold returns through nested screens. The selection is compiled into firmware and is not stored in NVS.
 
-PlatformIO build flags can override the file selection: `-DRADIO_DISPLAY=1` selects the shield and `-DRADIO_DISPLAY=2` selects the ST7735. The supplied `esp32s3-n16r8-st7735` environment selects the original display explicitly, so `pio run -e esp32s3-n16r8-st7735` can validate it without changing the default. Select one attached display; their GPIO assignments overlap.
+| Selection | Value | Display driver | PlatformIO environment |
+| --- | --- | --- | --- |
+| `RADIO_DISPLAY_SPI_24` (default) | `3` | LovyanGFX, SPI ILI9341 | `esp32s3-n16r8` |
+| `RADIO_DISPLAY_TFT_SHIELD_24` | `1` | TFT_eSPI, parallel ILI9341 | `esp32s3-n16r8-parallel` |
+| `RADIO_DISPLAY_ST7735_18` | `2` | TFT_eSPI, SPI ST7735 black tab | `esp32s3-n16r8-st7735` |
 
-Both display selections use **TFT_eSPI** as the display driver. The 2.4-inch profile uses the confirmed **ILI9341_DRIVER** with an 8-bit parallel interface; the original display uses **ST7735_DRIVER**, black-tab initialization, and SPI. The project supplies the driver and pin configuration consistently to the sketch and the TFT_eSPI library compilation, so changing `RADIO_DISPLAY` is the only display-selection step.
+For **PlatformIO**, select the matching environment in the table; changing the header alone does not change an environment's library dependencies. For example, `pio run -e esp32s3-n16r8-parallel` validates the existing shield without editing the default. The existing numeric selections `1` and `2` retain their meaning. The project selects the matching library per environment; **Arduino IDE** discovers the selected backend from the header selection. For TFT_eSPI profiles, `build_opt.h` supplies the driver and pins consistently to sketch and library compilation. LovyanGFX uses the explicit project-local configuration in `RadioSpiDisplay.h`.
 
 ## Hardware and wiring
 
@@ -30,7 +34,23 @@ The supplied PlatformIO environment targets **16 MB Quad SPI flash and 8 MB Octa
 | Encoder DT/B | 2 |
 | Encoder push button | 42 |
 
-**2.4-inch parallel TFT shield (default):**
+**2.4-inch SPI ILI9341 (default):**
+
+| Display signal | ESP32-S3 GPIO |
+| --- | --- |
+| CS | 10 |
+| MOSI / SDA | 11 |
+| SCLK / SCK | 12 |
+| DC | 14 |
+| MISO | Not connected (`-1`) |
+| Reset | Not controlled (`-1`) |
+| Backlight | Not controlled (`-1`) |
+
+This profile follows the working display portion of the supplied V9 sketch: LovyanGFX v1, `Panel_ILI9341`, SPI2, mode 0, 40 MHz writes, 16 MHz reads and rotation 1. The existing native RGB565 PSRAM framebuffer is transferred directly; no second sprite or framebuffer is allocated. Its SPI input byte order is set for that framebuffer. The reference does not configure touch, so this profile uses the existing knob interaction and does not initialize a touch reader or calibration overlay.
+
+**Amplifier and encoder wiring stays exactly as shown above for all three profiles.** The example's different I2S/encoder/SD pins, SD player, station list, credentials and UI are not imported. Only its display hardware and library configuration are used.
+
+**2.4-inch parallel TFT shield:**
 
 | Shield signal | ESP32-S3 GPIO |
 | --- | --- |
@@ -54,9 +74,9 @@ The supplied PlatformIO environment targets **16 MB Quad SPI flash and 8 MB Octa
 
 The SD wiring is recorded for the shield; radio playback still uses internet streams and does not mount or read an SD card. The shield has a four-wire resistive panel sharing LCD connections. The rotary encoder and button work with either display.
 
-### Touch input on the 2.4-inch shield
+### Touch input on the 2.4-inch parallel shield
 
-The default reader uses the **shared-pin four-wire resistive panel** verified by the working Arduino Uno keypad sketch (`MCUFRIEND_kbv` + `TouchScreen.h`). TFT_eSPI remains the driver for the parallel ILI9341 display; neither of those Uno libraries is needed in the radio firmware. There are no additional touch wires or a separate touch chip-select to connect for this shield.
+The parallel-shield reader uses the **shared-pin four-wire resistive panel** verified by the working Arduino Uno keypad sketch (`MCUFRIEND_kbv` + `TouchScreen.h`). TFT_eSPI remains the driver for the parallel ILI9341 display; neither of those Uno libraries is needed in the radio firmware. There are no additional touch wires or a separate touch chip-select to connect for this shield.
 
 The sketch's Uno electrode definitions translate through the existing LCD wiring as follows:
 
@@ -85,7 +105,7 @@ On the first boot, press each of the **five calibration crosses**, hold briefly,
 
 Volume remains on the knob. Its Click, Hold and rotation actions retain the existing workflow. Taps activate once on release; holding a finger does not repeat an action. Finger movement within the same button, text action or station row stays eligible for a tap rather than being restricted to an eight-pixel circle. Leaving the original control cancels the tap even if the finger returns; dragging never selects a neighbouring action. Station-list vertical swipes still scroll. Changing pages, a directory response, using the knob, or an invalid hardware read also cancels the contact. Calibration is a temporary overlay: audio/network service continues, and calibration touches do not reach the underlying screen.
 
-`TouchConfig.h` contains the enable switch, backend selection and four electrode GPIO definitions. Set `RADIO_TOUCH_ENABLED` to `0` to use only the knob. The ST7735 profile disables touch and initializes neither touch ADC nor touch SPI hardware. The ILI9341 display setting remains the one already proven on this hardware.
+`TouchConfig.h` contains the enable switch, backend selection and four electrode GPIO definitions. Set `RADIO_TOUCH_ENABLED` to `0` to use only the knob. The SPI ILI9341 and ST7735 profiles disable touch and initialize neither touch ADC nor touch SPI hardware. The ILI9341 display setting remains the one already proven on this hardware.
 
 For a different board with a physically identified **XPT2046**, select `RADIO_TOUCH_BACKEND=RADIO_TOUCH_XPT2046` and explicitly configure `RADIO_TOUCH_XPT2046_CS`, `RADIO_TOUCH_SPI_SCLK`, `RADIO_TOUCH_SPI_MOSI` and `RADIO_TOUCH_SPI_MISO`. Its default pins remain `-1`; unconfigured SPI does not open calibration. IRQ is optional. This alternative is not used by the photographed shield or working Uno sketch.
 
@@ -99,7 +119,7 @@ For a different board with a physically identified **XPT2046**, select `RADIO_TO
 | DC / A0 | 13 |
 | RESET | 14 |
 
-Use a common ground. Encoder inputs use internal pull-ups and the button closes to ground. The ST7735 uses the original black-tab initialization. Match power and backlight wiring to the actual breakout modules. GPIO 19/20 remain available for native USB. OPI PSRAM must be enabled: the larger shield's RGB565 framebuffer occupies 153,600 bytes in PSRAM so that display storage does not consume the audio/network tasks' internal heap.
+Use a common ground. Encoder inputs use internal pull-ups and the button closes to ground. The ST7735 uses the original black-tab initialization. Match power and backlight wiring to the actual breakout modules. GPIO 19/20 remain available for native USB. OPI PSRAM must be enabled: either 2.4-inch display's RGB565 framebuffer occupies 153,600 bytes in PSRAM so that display storage does not consume the audio/network tasks' internal heap.
 
 The encoder defaults to four quadrature transitions per detent, 25 ms button debounce, and a 700 ms long press. To match a different encoder, append `-DRADIO_INPUT_TICKS_PER_DETENT=2` (or `1`) to the existing `build_flags`. Append `-DRADIO_INPUT_REVERSE=1` if rotation runs in the opposite direction.
 
@@ -117,7 +137,8 @@ The encoder defaults to four quadrature transitions per detent, 25 ms button deb
 | ArduinoJson | 6.21.6 |
 | Adafruit GFX | 1.12.6 |
 | Adafruit BusIO | 1.17.4 |
-| TFT_eSPI (both display drivers) | 2.5.43 |
+| LovyanGFX (SPI ILI9341) | 1.3.1 |
+| TFT_eSPI (parallel ILI9341 / ST7735) | 2.5.43 |
 | SD | Arduino-ESP32's bundled 3.0.7 |
 
 The audio library is pinned by Git commit because its release's package manifest reports an older version. This remains the default reproducible build; the callback adapter also supports the ESP32-audioI2S **4.0.0 and 4.0.1** APIs used by Arduino IDE installations. The platform release's manifest identifies itself as `51.3.6`, but downloads Arduino-ESP32 **3.0.7**; the release URL is intentional.
@@ -135,6 +156,9 @@ python3 -m venv .venv
 . .venv/bin/activate
 python -m pip install --index-url https://pypi.org/simple platformio==6.1.18
 pio run
+# Alternative attached displays:
+pio run -e esp32s3-n16r8-parallel
+pio run -e esp32s3-n16r8-st7735
 ```
 
 This downloads the pinned toolchain on the first run. It does not upload firmware. To upload deliberately and inspect logs:
@@ -152,9 +176,9 @@ Build outputs are in `.pio/build/esp32s3-n16r8/`: `firmware.bin` is the applicat
 
 Keep the `.ino`, headers, `build_opt.h`, `AudioCallbacks.cpp`, `HlsStreamResolver.cpp`, and the bundled `fonts/` directory together in the sketch folder. The listening screen's bitmap fonts require no additional library installation.
 
-Install **TFT_eSPI 2.5.43** by **Bodmer** and **Adafruit GFX**, along with the existing radio dependencies. TFT_eSPI drives both displays; Adafruit GFX provides the offscreen framebuffer and bundled-font structures used by the existing renderer. Select `RADIO_DISPLAY` in `DisplayProfile.h` before uploading.
+Install **LovyanGFX 1.3.1** by **lovyan03** for the new SPI ILI9341 profile. Keep **TFT_eSPI 2.5.43** by **Bodmer** installed for the parallel shield and ST7735 alternatives. **Adafruit GFX** still supplies the single offscreen framebuffer and bundled-font structures for all profiles, along with the existing radio dependencies. Select `RADIO_DISPLAY` in `DisplayProfile.h` before uploading.
 
-ESP32 Arduino core 3.x applies the bundled `build_opt.h` to the sketch and library source files. It includes `RadioTftSetup.h`, keeping TFT_eSPI's driver, interface, and pin definitions consistent with the selected profile. Keep both files in the sketch directory when opening it in Arduino IDE. PlatformIO applies the same project setup through its build flags.
+ESP32 Arduino core 3.x applies the bundled `build_opt.h` to the sketch and library source files. It includes `RadioTftSetup.h`, keeping TFT_eSPI's driver, interface, and pin definitions consistent for its two profiles. For the LovyanGFX SPI profile, that header selects no TFT_eSPI driver and the explicit `RadioSpiDisplay.h` configuration is used instead. Keep both files in the sketch directory when opening it in Arduino IDE. PlatformIO applies the same project setup through its build flags.
 
 For a standard N16R8 board, use these Arduino IDE Tools settings:
 
@@ -229,7 +253,7 @@ UTF-8 is decoded before fitting text, but the display fonts cover printable ASCI
 | `smarthome-radio-esp32s3-max98357a-1.8tft.ino` | Arduino entry points |
 | `RadioApp.h` | UI, navigation, worker coordination, deferred settings saves |
 | `DisplayProfile.h` | Compile-time display selection and native screen geometry |
-| `DisplayHardware.h` | Selected display initialization and framebuffer transfer |
+| `DisplayHardware.h`, `RadioSpiDisplay.h` | Exclusive display initialization and RGB565 framebuffer transfer; SPI ILI9341 bus/panel configuration |
 | `RadioTftSetup.h` | Project-local TFT_eSPI driver and pin configuration |
 | `TouchConfig.h`, `TouchHardware.h`, `TouchResistive.h`, `TouchXpt2046.h` | Verified shared-electrode touch setup, bounded ADC sampling and optional explicit SPI backend |
 | `TouchCalibration.h`, `TouchSession.h`, `TouchStorage.h` | Validated five-point calibration, contact state and independent NVS storage |
@@ -332,8 +356,8 @@ A successful build and host tests cannot verify wiring, amplifier output, exact 
 
 | Check | Expected result |
 | --- | --- |
-| Compile/upload the selected display profile with its matching wiring | Shield renders native 320 × 240; ST7735 keeps 160 × 128; landscape orientation, colors, margins, encoder response, and audio remain correct during redraws |
-| First boot with the default shield wiring; press/release all five calibration targets; restart | Crosses advance once per stable press/release; accepted calibration is saved; restart goes directly to the radio; no calibration tap activates a station |
+| Compile/upload the selected display profile with its matching wiring | Both ILI9341 profiles render the same native 320 × 240 layout; ST7735 keeps 160 × 128; landscape orientation, colors, margins, encoder response, and audio remain correct during redraws |
+| First boot with the parallel shield wiring; press/release all five calibration targets; restart | Crosses advance once per stable press/release; accepted calibration is saved; restart goes directly to the radio; no calibration tap activates a station |
 | Hold to skip calibration, then navigate with the knob; send `t` to try again | Normal knob navigation remains available; only validated calibration enables touch |
 | Tap visible stations, Settings, filters and page controls; swipe the station list while playing | Each tap acts once on release; the exact visible station plays; swipes scroll the current page without starting audio or paging; volume and Click/Hold still work on the encoder |
 | Start a touch, then rotate the knob or let a new directory page arrive before releasing | The stale touch is cancelled and cannot activate the new row/control |
@@ -366,9 +390,11 @@ This requires a C++17-capable compiler. Omit `--sanitize` if the compiler does n
 
 Reserve-policy tests include a 192 kbps / 48 kHz jitter simulation, startup/refill deadlines, bitrate/capacity limits and rollover. Set `AUDIOI2S_V4_LIBRARY` to a supported exact 4.0.0 or 4.0.1 library (pristine or patched with verified backups) to run installer/source integration tests too. Run each fixture separately to cover both profiles. Native PowerShell installer tests additionally need `pwsh`/`powershell` on PATH, or `POWERSHELL` set to that executable. Installers are exercised only in temporary copies, including metadata/source mismatches, unknown-source rejection, read-only checks, idempotence and byte equivalence. Missing optional fixtures/runtimes are explicitly reported as skips.
 
-The application integration suite runs the real `RadioApp.h` input handlers and drawing code against simulated service boundaries for **both display selections**. It covers filter rollback, cancellation and late results, held gestures across loading, automatic next-page entry, and reconnects while editing. Rendering checks exercise five station rows, Settings, filter values, Wi-Fi setup/restart, startup failure, empty results, and every playback state without drawing outside the selected display. Unsupported display selections must fail compilation. To export actual screen renders for visual review:
+The application integration suite runs the real `RadioApp.h` input handlers and drawing code against simulated service boundaries for **all three display selections**. It covers filter rollback, cancellation and late results, held gestures across loading, automatic next-page entry, and reconnects while editing. Rendering checks exercise five station rows, Settings, filter values, Wi-Fi setup/restart, startup failure, empty results, and every playback state without drawing outside the selected display. SPI and parallel 2.4-inch renders are compared byte-for-byte across player states and 22 full-application screen cases. Unsupported display selections must fail compilation. To export actual screen renders for visual review:
 
 ```sh
+c++ -std=c++17 -Wall -Wextra -Werror -DRADIO_DISPLAY=3 -I tests/display_stubs tests/radio_app_test.cpp -o /tmp/radio-app-spi-test
+/tmp/radio-app-spi-test /tmp/radio-app-spi-
 c++ -std=c++17 -Wall -Wextra -Werror -DRADIO_DISPLAY=1 -I tests/display_stubs tests/radio_app_test.cpp -o /tmp/radio-app-shield-test
 /tmp/radio-app-shield-test /tmp/radio-app-shield-
 c++ -std=c++17 -Wall -Wextra -Werror -DRADIO_DISPLAY=2 -I tests/display_stubs tests/radio_app_test.cpp -o /tmp/radio-app-st7735-test
@@ -377,7 +403,7 @@ c++ -std=c++17 -Wall -Wextra -Werror -DRADIO_DISPLAY=2 -I tests/display_stubs te
 
 This writes PPM images for Player, Stations, Settings, filter editing, loading, and failures.
 
-Display-driver host cases compile the production `DisplayHardware.h` against simulated GPIO and TFT_eSPI boundaries. These checks validate driver selection, pin configuration, control flow, and transfer dimensions; they do not prove electrical behavior on the attached shield.
+Display-driver host cases compile the production `DisplayHardware.h` against simulated GPIO, LovyanGFX and TFT_eSPI boundaries. These checks validate exclusive driver selection, reference SPI configuration, RGB565 byte order, initialization failure and transfer dimensions; they do not prove electrical behavior on the attached display.
 
 The C++ tests exercise platform-independent state/persistence helpers, saved-station/cache cleanup, encoder/button behavior, catalog request ordering/retry state, source-qualified identity/cache and legacy migration, official catalog parsing and local pagination, HLS redirect URL handling and playback identity/retry integration, Wi-Fi form validation, network JSON parsing with delayed packets and the real pinned ArduinoJson, and the audio service using deterministic Arduino/Audio stubs. Listening-screen tests cover message priority, warning expiry/interruption, proportional glyph clipping, actual-font layout bounds, station-provider identity, and the fixed footer across playback states and marquee frames. The callback contract matrix separately links the production `AudioCallbacks.cpp` against four PCM APIs, including 4.0.0's weak default hook, and checks legacy/event metadata registration. These tests require no ESP32; they do not simulate true concurrent execution or validate upstream mutexes, I²S output, or speaker sound.
 

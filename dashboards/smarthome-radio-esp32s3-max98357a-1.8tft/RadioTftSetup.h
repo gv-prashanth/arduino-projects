@@ -7,6 +7,9 @@
 #ifdef __cplusplus
 #include "DisplayProfile.h"
 
+// The new SPI panel has an explicit LovyanGFX bus/panel configuration. Do not
+// select a TFT_eSPI driver in that profile, including separately built libs.
+#if RADIO_DISPLAY != RADIO_DISPLAY_SPI_24
 #define USER_SETUP_LOADED 1
 #define LOAD_GLCD
 
@@ -48,6 +51,7 @@
 #define TFT_RST 14
 #define SPI_FREQUENCY 32000000 // Matches the former Adafruit_ST77xx default.
 #endif
+#endif // TFT_eSPI profiles
 #endif // __cplusplus
 
 #endif // GTS_RADIO_TFT_SETUP_H

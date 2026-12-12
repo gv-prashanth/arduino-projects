@@ -15,6 +15,7 @@
 #include <vector>
 #include "../../RadioConfig.h"
 #include "../../DisplayProfile.h"
+#include "../../TouchConfig.h"
 #include "../../CatalogTypes.h"
 #include "../../AudioState.h"
 #include "../../SettingsRestore.h"
@@ -283,7 +284,7 @@ namespace RadioTouch {
 class TouchHardware {
  public:
   struct Sample { RawPoint point; bool pressed, valid; };
-  bool begin() { return beginOK && RadioDisplay::LargeDisplay; }
+  bool begin() { ++begins; return beginOK && RADIO_TOUCH_ENABLED; }
   bool read(RawPoint& raw, bool& pressed) {
     ++reads;
     if (samples.empty()) { raw = RawPoint{0, 0}; pressed = false; return true; }
@@ -294,7 +295,7 @@ class TouchHardware {
   uint32_t signature() const { return 0x654321; }
   const char* error() const { return "Touch panel unavailable"; }
   bool beginOK = true;
-  unsigned reads = 0;
+  unsigned reads = 0, begins = 0;
   std::deque<Sample> samples;
 };
 class CalibrationStore {
