@@ -320,6 +320,84 @@ void calibrated_session_exposes_button_sized_motion_and_cancels_transport_interr
   assert(session.sample(false, nowhere, now, event) && event.type == Type::Tap);
 }
 
+void assertScreenPoint(const Event& event, ScreenPoint expected) {
+  // The fixed-point calibration can round a projected coordinate by one pixel.
+  assert(event.x >= expected.x - 1 && event.x <= expected.x + 1);
+  assert(event.y >= expected.y - 1 && event.y <= expected.y + 1);
+}
+
+void tapAt(Session& session, RawPoint raw, ScreenPoint expected, uint32_t& now) {
+  Event event;
+  assert(!session.sample(true, raw, now, event));
+  now += Gesture::DebounceMs;
+  assert(session.sample(true, raw, now, event) && event.type == Type::Down);
+  assertScreenPoint(event, expected);
+  now += Gesture::DebounceMs;
+  assert(!session.sample(false, nowhere, now, event));
+  now += Gesture::DebounceMs;
+  assert(session.sample(false, nowhere, now, event) && event.type == Type::Tap);
+  assertScreenPoint(event, expected);
+  ++now;
+}
+
+void saved_calibration_rotates_touch_before_recognizing_gestures() {
+  const Calibration saved = knownCalibration();
+  const Mapping mapping = {false, false, false};
+  Session session;
+  session.begin(signature, 320, 240, &saved, true);
+  assert(session.ready() && !session.calibrating());
+  assert(!session.takeCalibrationChanged() && session.calibration().checksum == saved.checksum);
+  uint32_t now = 100;
+  releaseGate(session, now);
+  // The same raw corner is now a tap in the opposite corner of the screen.
+  tapAt(session, mapping.raw(ScreenPoint{300, 15}), ScreenPoint{19, 224}, now);
+
+  Event event;
+  const RawPoint start = mapping.raw(ScreenPoint{250, 50});
+  const RawPoint end = mapping.raw(ScreenPoint{250, 100});
+  assert(!session.sample(true, start, now, event));
+  now += Gesture::DebounceMs;
+  assert(session.sample(true, start, now, event) && event.type == Type::Down);
+  assertScreenPoint(event, ScreenPoint{69, 189});
+  now += 20;
+  assert(session.sample(true, end, now, event) && event.type == Type::Move);
+  assertScreenPoint(event, ScreenPoint{69, 139});
+  now += 20;
+  assert(!session.sample(false, nowhere, now, event));
+  now += Gesture::DebounceMs;
+  assert(session.sample(false, nowhere, now, event) && event.type == Type::SwipeUp);
+  assertScreenPoint(event, ScreenPoint{69, 189});
+}
+
+void calibration_captured_on_rotated_screen_can_be_loaded_in_either_orientation() {
+  const Mapping mapping = {true, true, false};
+  Session session;
+  session.begin(signature, 320, 240, nullptr, true);
+  assert(session.calibrating());
+  uint32_t now = 100;
+  releaseGate(session, now);
+  for (unsigned index = 0; index < 5; ++index) {
+    assert(session.targetIndex() == index);
+    const ScreenPoint target = calibrationTarget(index, 320, 240);
+    const ScreenPoint physical = {int16_t(319 - target.x), int16_t(239 - target.y)};
+    capture(session, mapping.raw(physical), now);
+  }
+  assert(session.ready() && !session.calibrating() && session.takeCalibrationChanged());
+  const Calibration saved = session.calibration();
+  assert(saved.valid(signature, 320, 240));
+
+  const RawPoint raw = mapping.raw(ScreenPoint{52, 213});
+  session.begin(signature, 320, 240, &saved, true);
+  assert(session.ready());
+  releaseGate(session, now);
+  tapAt(session, raw, ScreenPoint{267, 26}, now);
+
+  session.begin(signature, 320, 240, &saved);
+  assert(session.ready() && !session.calibrating() && !session.takeCalibrationChanged());
+  releaseGate(session, now);
+  tapAt(session, raw, ScreenPoint{52, 213}, now);
+}
+
 void timing_survives_millis_rollover() {
   Session session;
   session.begin(signature, 320, 240);
@@ -342,6 +420,8 @@ int main() {
   movement_emits_release_candidate_while_real_cancellation_stays_blocked();
   vertical_swipes_keep_their_threshold_and_do_not_become_taps();
   calibrated_session_exposes_button_sized_motion_and_cancels_transport_interruptions();
+  saved_calibration_rotates_touch_before_recognizing_gestures();
+  calibration_captured_on_rotated_screen_can_be_loaded_in_either_orientation();
   timing_survives_millis_rollover();
   std::puts("Touch calibration session tests passed");
 }

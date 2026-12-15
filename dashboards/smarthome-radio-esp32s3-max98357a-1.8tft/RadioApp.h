@@ -994,7 +994,7 @@ inline void beginTouch() {
   const bool loaded = touchStore.load(touchPanel.signature(), RadioDisplay::ScreenWidth,
                                       RadioDisplay::ScreenHeight, saved);
   touchSession.begin(touchPanel.signature(), RadioDisplay::ScreenWidth, RadioDisplay::ScreenHeight,
-                     loaded ? &saved : nullptr);
+                     loaded ? &saved : nullptr, RadioDisplay::Rotate180);
   touchReady = touchSession.ready();
   touchSessionRevision = touchSession.revision();
   dirty = true;

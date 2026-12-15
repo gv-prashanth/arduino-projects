@@ -51,7 +51,7 @@ class DisplayHardware {
     // TFT_eSPI initializes only the configured parallel or SPI interface.
     panel_.init();
 #endif
-    panel_.setRotation(1);
+    panel_.setRotation(PanelRotation);
     if (panel_.width() != ScreenWidth || panel_.height() != ScreenHeight) {
       std::snprintf(error_, sizeof(error_), "Unexpected TFT dimensions; check selected display profile");
       return false;

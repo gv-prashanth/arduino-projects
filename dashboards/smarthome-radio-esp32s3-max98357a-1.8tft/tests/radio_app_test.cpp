@@ -642,7 +642,13 @@ void testTouchSwipesStayWithinCurrentPage() {
   render();
 }
 
-RadioTouch::RawPoint rawTouchAt(int x, int y) { return RadioTouch::RawPoint{200 + x * 10, 300 + y * 14}; }
+RadioTouch::RawPoint rawTouchAt(int x, int y) {
+  if (RadioDisplay::Rotate180) {
+    x = RadioDisplay::ScreenWidth - 1 - x;
+    y = RadioDisplay::ScreenHeight - 1 - y;
+  }
+  return RadioTouch::RawPoint{200 + x * 10, 300 + y * 14};
+}
 void sampleTouch(bool down, RadioTouch::RawPoint raw = RadioTouch::RawPoint{0, 0}, bool valid = true) {
   RadioHost::now += 20;
   touchPanel.samples.push_back({raw, down, valid});
@@ -727,7 +733,8 @@ void prepareCalibratedControls() {
     const auto target = RadioTouch::calibrationTarget(index, 320, 240);
     raw[index] = rawTouchAt(target.x, target.y);
   }
-  assert(RadioTouch::fitCalibration(raw, touchPanel.signature(), 320, 240, touchStore.saved));
+  assert(RadioTouch::fitCalibration(raw, touchPanel.signature(), 320, 240,
+                                    touchStore.saved, RadioDisplay::Rotate180));
   touchStore.hasSaved = true;
   beginTouch(); assert(touchReady && !calibratingTouch());
   releaseTouch();

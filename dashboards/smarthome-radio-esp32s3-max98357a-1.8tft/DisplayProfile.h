@@ -14,13 +14,23 @@
 #define RADIO_DISPLAY RADIO_DISPLAY_SPI_24
 #endif
 
+// Landscape orientation in degrees. Use 180 to mount the display upside down.
+#ifndef RADIO_DISPLAY_ROTATION
+#define RADIO_DISPLAY_ROTATION 0
+#endif
+
 #if RADIO_DISPLAY != RADIO_DISPLAY_TFT_SHIELD_24 && RADIO_DISPLAY != RADIO_DISPLAY_ST7735_18 && RADIO_DISPLAY != RADIO_DISPLAY_SPI_24
 #error "Unsupported RADIO_DISPLAY: select RADIO_DISPLAY_SPI_24, RADIO_DISPLAY_TFT_SHIELD_24 or RADIO_DISPLAY_ST7735_18"
+#endif
+#if RADIO_DISPLAY_ROTATION != 0 && RADIO_DISPLAY_ROTATION != 180
+#error "Unsupported RADIO_DISPLAY_ROTATION: use 0 or 180"
 #endif
 
 #ifdef __cplusplus
 namespace RadioDisplay {
 constexpr bool LargeDisplay = RADIO_DISPLAY != RADIO_DISPLAY_ST7735_18;
+constexpr bool Rotate180 = RADIO_DISPLAY_ROTATION == 180;
+constexpr int PanelRotation = Rotate180 ? 3 : 1;
 // Proven SPI ILI9341 wiring from the supplied working LovyanGFX sketch.
 // No reset, readback or controllable backlight pin is connected.
 constexpr int SpiCs = 10, SpiMosi = 11, SpiClock = 12, SpiMiso = -1;

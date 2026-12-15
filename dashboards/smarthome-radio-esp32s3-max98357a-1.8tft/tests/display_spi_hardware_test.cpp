@@ -27,7 +27,8 @@ int main() {
   assert(state.bulkFrames == 0 && state.fills == 0 && state.messages == 0);
   assert(display.begin() && display.ready() && !display.error()[0]);
   assert(display.begin() && state.initCalls == 1 && state.spiCalls == 1);
-  assert(state.setupCalls == 0 && state.tftInstances == 0 && state.rotation == 1);
+  assert(state.setupCalls == 0 && state.tftInstances == 0);
+  assert(state.rotation == (RADIO_DISPLAY_ROTATION == 180 ? 3 : 1));
   assert(state.colorDepth == 16 && state.byteSwap && state.readBits == 0);
   display.present(frame.data()); display.present(nullptr);
   assert(state.bulkFrames == 1 && state.frameWidth == 320 && state.frameHeight == 240);

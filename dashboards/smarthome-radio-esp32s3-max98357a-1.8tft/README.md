@@ -21,6 +21,8 @@ Select **one attached display**. Each build constructs and drives only its selec
 
 For **PlatformIO**, select the matching environment in the table; changing the header alone does not change an environment's library dependencies. For example, `pio run -e esp32s3-n16r8-parallel` validates the existing shield without editing the default. The existing numeric selections `1` and `2` retain their meaning. The project selects the matching library per environment; **Arduino IDE** discovers the selected backend from the header selection. For TFT_eSPI profiles, `build_opt.h` supplies the driver and pins consistently to sketch and library compilation. LovyanGFX uses the explicit project-local configuration in `RadioSpiDisplay.h`.
 
+Set `RADIO_DISPLAY_ROTATION` in `DisplayProfile.h` to `180` for the opposite landscape orientation, then rebuild and upload. The default is `0`. The setting applies to all three displays and touch coordinates follow the screen using the existing calibration. In PlatformIO, `-DRADIO_DISPLAY_ROTATION=180` also works as a build flag.
+
 ## Hardware and wiring
 
 The supplied PlatformIO environment targets **16 MB Quad SPI flash and 8 MB Octal SPI PSRAM** (`qio_opi`), with a 240 MHz CPU. This matches an N16R8 board; an N16R8V/WROOM-2 module with Octal SPI flash needs different flash settings.
@@ -46,7 +48,7 @@ The supplied PlatformIO environment targets **16 MB Quad SPI flash and 8 MB Octa
 | Reset | Not controlled (`-1`) |
 | Backlight | Not controlled (`-1`) |
 
-This profile follows the working display portion of the supplied V9 sketch: LovyanGFX v1, `Panel_ILI9341`, SPI2, mode 0, 40 MHz writes, 16 MHz reads and rotation 1. The existing native RGB565 PSRAM framebuffer is transferred directly; no second sprite or framebuffer is allocated. Its SPI input byte order is set for that framebuffer. The reference does not configure touch, so this profile uses the existing knob interaction and does not initialize a touch reader or calibration overlay.
+This profile follows the working display portion of the supplied V9 sketch: LovyanGFX v1, `Panel_ILI9341`, SPI2, mode 0, 40 MHz writes and 16 MHz reads. The existing native RGB565 PSRAM framebuffer is transferred directly; no second sprite or framebuffer is allocated. Its SPI input byte order is set for that framebuffer. The reference does not configure touch, so this profile uses the existing knob interaction and does not initialize a touch reader or calibration overlay.
 
 **Amplifier and encoder wiring stays exactly as shown above for all three profiles.** The example's different I2S/encoder/SD pins, SD player, station list, credentials and UI are not imported. Only its display hardware and library configuration are used.
 

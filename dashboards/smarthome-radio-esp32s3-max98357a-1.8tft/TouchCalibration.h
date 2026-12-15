@@ -8,10 +8,14 @@ namespace RadioTouch {
 struct RawPoint { int32_t x, y; };
 struct ScreenPoint { int16_t x, y; };
 
+inline ScreenPoint rotatePoint180(ScreenPoint point, int width, int height) {
+  return ScreenPoint{int16_t(width - 1 - point.x), int16_t(height - 1 - point.y)};
+}
+
 // Fixed-width, value-only data can be persisted independently of radio settings.
 // The signature identifies the selected reader/wiring so a hardware change
-// cannot silently reuse another panel's calibration. All coordinates are for
-// the display's current landscape rotation.
+// cannot silently reuse another panel's calibration. Stored coordinates use
+// the original landscape orientation so saved calibration works in either one.
 struct Calibration {
   uint32_t magic = 0, signature = 0, width = 0, height = 0;
   int32_t xx = 0, xy = 0, x0 = 0, yx = 0, yy = 0, y0 = 0;
@@ -63,7 +67,7 @@ inline ScreenPoint calibrationTarget(unsigned index, int width, int height) {
 // This handles exchanged/reversed axes without assuming the panel wiring or
 // folding malformed calibration data into a valid-looking stored record.
 inline bool fitCalibration(const RawPoint (&raw)[5], uint32_t signature,
-                           int width, int height, Calibration& result) {
+                           int width, int height, Calibration& result, bool rotate180 = false) {
   if (width < 96 || height < 96 || width > 1024 || height > 1024) return false;
   for (unsigned index = 0; index < 5; ++index)
     if (raw[index].x < 0 || raw[index].x > 4095 || raw[index].y < 0 || raw[index].y > 4095) return false;
@@ -71,9 +75,11 @@ inline bool fitCalibration(const RawPoint (&raw)[5], uint32_t signature,
   const int64_t bx = raw[2].x - raw[0].x, by = raw[2].y - raw[0].y;
   const int64_t determinant = ax * by - ay * bx;
   if (determinant > -65536 && determinant < 65536) return false;
-  const ScreenPoint p0 = calibrationTarget(0, width, height);
-  const ScreenPoint p1 = calibrationTarget(1, width, height);
-  const ScreenPoint p2 = calibrationTarget(2, width, height);
+  const auto storedTarget = [=](unsigned index) {
+    const ScreenPoint target = calibrationTarget(index, width, height);
+    return rotate180 ? rotatePoint180(target, width, height) : target;
+  };
+  const ScreenPoint p0 = storedTarget(0), p1 = storedTarget(1), p2 = storedTarget(2);
   const int64_t xx = int64_t(p1.x - p0.x) * by * 65536 / determinant;
   const int64_t xy = -int64_t(p1.x - p0.x) * bx * 65536 / determinant;
   const int64_t yx = -int64_t(p2.y - p0.y) * ay * 65536 / determinant;
@@ -92,7 +98,7 @@ inline bool fitCalibration(const RawPoint (&raw)[5], uint32_t signature,
   for (unsigned index = 0; index < 5; ++index) {
     ScreenPoint projected;
     if (!candidate.map(raw[index], projected)) return false;
-    const ScreenPoint expected = calibrationTarget(index, width, height);
+    const ScreenPoint expected = storedTarget(index);
     const int dx = projected.x - expected.x, dy = projected.y - expected.y;
     if (dx * dx + dy * dy > 12 * 12) return false;
   }

@@ -16,8 +16,10 @@ class Session {
   static constexpr unsigned MinimumSamples = 4, MaximumSamples = 64;
   static constexpr int32_t StableSpan = 120;
 
-  void begin(uint32_t signature, int width, int height, const Calibration* saved = nullptr) {
+  void begin(uint32_t signature, int width, int height, const Calibration* saved = nullptr,
+             bool rotate180 = false) {
     signature_ = signature; width_ = width; height_ = height;
+    rotate180_ = rotate180;
     configured_ = width >= 96 && width <= 1024 && height >= 96 && height <= 1024;
     haveCalibration_ = configured_ && saved && saved->valid(signature, uint32_t(width), uint32_t(height));
     calibration_ = haveCalibration_ ? *saved : Calibration{};
@@ -85,12 +87,14 @@ class Session {
       out = Event(Type::Cancel);
       return true;
     }
+    if (rotate180_) point = rotatePoint180(point, width_, height_);
     return gesture_.sample(true, point.x, point.y, now, out);
   }
 
  private:
   uint32_t signature_ = 0, revision_ = 0;
   int width_ = 0, height_ = 0;
+  bool rotate180_ = false;
   Calibration calibration_;
   Gesture gesture_;
   RawPoint targets_[5] = {};
@@ -153,7 +157,7 @@ class Session {
     ++target_; retry_ = false; ++revision_;
     if (target_ < 5) { setStatus(SessionStatus::TouchTarget); return; }
     Calibration candidate;
-    if (fitCalibration(targets_, signature_, width_, height_, candidate)) {
+    if (fitCalibration(targets_, signature_, width_, height_, candidate, rotate180_)) {
       calibration_ = candidate; haveCalibration_ = true; calibrating_ = false; changed_ = true;
       setStatus(SessionStatus::Ready);
     } else {

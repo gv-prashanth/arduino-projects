@@ -13,7 +13,8 @@ int main() {
   assert(display.begin() && display.ready() && !display.error()[0]);
   assert(display.begin()); // Repeated setup cannot reinitialize a live bus.
   auto& state = FakeHardware::state();
-  assert(state.setupCalls == 1 && state.initCalls == 1 && state.rotation == 1 && state.byteSwap);
+  assert(state.setupCalls == 1 && state.initCalls == 1 && state.byteSwap);
+  assert(state.rotation == (RADIO_DISPLAY_ROTATION == 180 ? 3 : 1));
 #if RADIO_DISPLAY == RADIO_DISPLAY_TFT_SHIELD_24
   const int pins[] = {TFT_DC, TFT_CS, TFT_WR, TFT_RD, TFT_D0, TFT_D1, TFT_D2, TFT_D3, TFT_D4, TFT_D5, TFT_D6, TFT_D7};
   const int expected[] = {15, 16, 7, 21, 8, 18, 14, 13, 12, 11, 10, 9};

@@ -46,8 +46,11 @@ def main():
         ("display_profile_parallel", "c++11", ["-DRADIO_DISPLAY=1", "-DEXPECTED_RADIO_DISPLAY=1"]),
         ("display_profile_compact", "c++11", ["-DRADIO_DISPLAY=2", "-DEXPECTED_RADIO_DISPLAY=2"]),
         ("display_spi_hardware", "c++11", ["-I", str(root / "tests" / "hardware_stubs")]),
+        ("display_spi_hardware_rotated", "c++11", ["-DRADIO_DISPLAY_ROTATION=180", "-I", str(root / "tests" / "hardware_stubs")]),
         ("display_hardware", "c++11", ["-DRADIO_DISPLAY=1", "-I", str(root / "tests" / "hardware_stubs")]),
+        ("display_hardware_rotated", "c++11", ["-DRADIO_DISPLAY=1", "-DRADIO_DISPLAY_ROTATION=180", "-I", str(root / "tests" / "hardware_stubs")]),
         ("display_hardware_compact", "c++11", ["-DRADIO_DISPLAY=2", "-I", str(root / "tests" / "hardware_stubs")]),
+        ("display_hardware_compact_rotated", "c++11", ["-DRADIO_DISPLAY=2", "-DRADIO_DISPLAY_ROTATION=180", "-I", str(root / "tests" / "hardware_stubs")]),
         ("frame_canvas", "c++11", ["-I", str(root / "tests" / "canvas_stubs")]),
         ("frame_canvas_parallel", "c++11", ["-DRADIO_DISPLAY=1", "-I", str(root / "tests" / "canvas_stubs")]),
         ("frame_canvas_compact", "c++11", ["-DRADIO_DISPLAY=2", "-I", str(root / "tests" / "canvas_stubs")]),
@@ -56,6 +59,7 @@ def main():
         ("large_listening_screen_spi", "c++11", ["-DRADIO_DISPLAY=3", "-I", str(root / "tests" / "display_stubs")]),
         ("radio_app", "c++17", ["-DRADIO_DISPLAY=2", "-I", str(root / "tests" / "display_stubs")]),
         ("radio_app_large", "c++17", ["-DRADIO_DISPLAY=1", "-I", str(root / "tests" / "display_stubs")]),
+        ("radio_app_large_rotated", "c++17", ["-DRADIO_DISPLAY=1", "-DRADIO_DISPLAY_ROTATION=180", "-I", str(root / "tests" / "display_stubs")]),
         ("radio_app_spi", "c++17", ["-DRADIO_DISPLAY=3", "-I", str(root / "tests" / "display_stubs")]),
     ]
     for api in range(4):
@@ -90,6 +94,8 @@ def main():
                 source_name = "audio_service"
             elif name.startswith("display_hardware"):
                 source_name = "display_hardware"
+            elif name.startswith("display_spi_hardware"):
+                source_name = "display_spi_hardware"
             elif name.startswith("display_profile"):
                 source_name = "display_profile"
             elif name.startswith("touch_hardware"):
@@ -101,7 +107,7 @@ def main():
             elif name.startswith("large_listening_screen"):
                 source_name = "large_listening_screen"
             else:
-                source_name = "radio_app" if name in ("radio_app_large", "radio_app_spi") else name
+                source_name = "radio_app" if name.startswith("radio_app") else name
             command += extra + [str(root / "tests" / (source_name + "_test.cpp")), "-o", executable]
             subprocess.run(command, check=True, cwd=root)
             run_args = [executable]
