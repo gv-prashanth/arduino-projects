@@ -24,6 +24,7 @@ int main() {
   assert(RADIO_SD_MOSI == 39 && RADIO_SD_MISO == 40 && RADIO_SD_SCLK == 41);
 #else
   assert(state.spiCalls == 1 && TFT_CS == 10 && TFT_DC == 13 && TFT_RST == 14);
+  assert(state.spiHost == 2 && state.spiMiso == -1);
   assert(TFT_SCLK == 12 && TFT_MOSI == 11 && TFT_MISO == -1);
   assert(SPI_FREQUENCY == 32000000);
   assert(TFT_RGB_ORDER == 1);

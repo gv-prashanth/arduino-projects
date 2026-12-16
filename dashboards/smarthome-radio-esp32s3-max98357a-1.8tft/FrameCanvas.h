@@ -11,7 +11,9 @@ namespace RadioDisplay {
 class FrameCanvas : public GFXcanvas16 {
  public:
   FrameCanvas(uint16_t width, uint16_t height)
-      : GFXcanvas16(width, height, !LargeDisplay), bytes_(size_t(width) * height * sizeof(uint16_t)) {}
+      : GFXcanvas16(width, height, !LargeDisplay), bytes_(size_t(width) * height * sizeof(uint16_t)) {
+    if (RotateFrame180) setRotation(2);
+  }
   ~FrameCanvas() {
     if (LargeDisplay && buffer) {
       heap_caps_free(buffer);

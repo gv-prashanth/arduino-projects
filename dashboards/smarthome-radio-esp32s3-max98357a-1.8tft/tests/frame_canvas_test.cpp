@@ -75,7 +75,30 @@ void checkUnused() {
   assert(state().baseFrees == (RadioDisplay::LargeDisplay ? 0U : 1U));
   assert(state().baseDestructors == 1 && state().unreleasedBorrowed == 0);
 }
+void checkRawPixelOrder() {
+  CanvasTestMemory::reset();
+  const int width = RadioDisplay::ScreenWidth, height = RadioDisplay::ScreenHeight;
+  FrameCanvas canvas(width, height);
+  assert(canvas.allocate());
+  assert(canvas.width() == width && canvas.height() == height);
+  const bool rotated = RADIO_DISPLAY == RADIO_DISPLAY_SPI_24 && RADIO_DISPLAY_ROTATION == 180;
+  canvas.drawPixel(0, 0, 0xf800);
+  canvas.drawPixel(width - 1, 0, 0x07e0);
+  canvas.drawPixel(0, height - 1, 0x001f);
+  canvas.drawPixel(width - 1, height - 1, 0xffff);
+  canvas.drawPixel(17, 11, 0xabcd);
+  const uint16_t* const frame = canvas.getBuffer();
+  const size_t last = size_t(width) * height - 1;
+  const size_t middle = size_t(11) * width + 17;
+  // Test the raw frame positions that will be streamed to the display.
+  assert(frame[0] == (rotated ? 0xffff : 0xf800));
+  assert(frame[width - 1] == (rotated ? 0x001f : 0x07e0));
+  assert(frame[last - width + 1] == (rotated ? 0x07e0 : 0x001f));
+  assert(frame[last] == (rotated ? 0xf800 : 0xffff));
+  assert(frame[rotated ? last - middle : middle] == 0xabcd);
+  assert(frame[rotated ? middle : last - middle] == 0);
+}
 int main() {
-  checkAllocation(); checkFailure(); checkUnused();
-  std::puts("FrameCanvas allocation and ownership tests passed");
+  checkAllocation(); checkFailure(); checkUnused(); checkRawPixelOrder();
+  std::puts("FrameCanvas allocation, ownership and pixel order tests passed");
 }

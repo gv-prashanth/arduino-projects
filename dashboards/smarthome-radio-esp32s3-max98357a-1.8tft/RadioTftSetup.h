@@ -36,10 +36,13 @@
 #define RADIO_SD_MISO 40
 #define RADIO_SD_SCLK 41
 #else
-#define USER_SETUP_ID 0x475402UL
+#define USER_SETUP_ID 0x475412UL
 #define USER_SETUP_INFO "GTS RADIO ST7735"
 #define ST7735_DRIVER
 #define ST7735_BLACKTAB
+// TFT_eSPI's ESP32-S3 default bus can use the wrong register base and
+// remaps an absent MISO pin onto MOSI. HSPI selects SPI3 with MISO disabled.
+#define USE_HSPI_PORT
 #define TFT_RGB_ORDER 1 // Black-tab Adafruit setup uses RGB, not BGR.
 #define TFT_WIDTH 128
 #define TFT_HEIGHT 160

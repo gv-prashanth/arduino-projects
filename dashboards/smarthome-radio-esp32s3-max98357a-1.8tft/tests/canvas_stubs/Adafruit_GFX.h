@@ -60,6 +60,19 @@ class GFXcanvas16 {
   uint16_t* getBuffer() const { return buffer; }
   int width() const { return width_; }
   int height() const { return height_; }
+  void setRotation(uint8_t rotation) {
+    assert(rotation == 0 || rotation == 2);
+    rotation_ = rotation;
+  }
+  void drawPixel(int16_t x, int16_t y, uint16_t color) {
+    if (!buffer || x < 0 || y < 0 || x >= width_ || y >= height_) return;
+    // Match Adafruit GFX's mapping from drawing coordinates to raw pixels.
+    if (rotation_ == 2) {
+      x = width_ - 1 - x;
+      y = height_ - 1 - y;
+    }
+    buffer[size_t(y) * width_ + x] = color;
+  }
 
  protected:
   uint16_t* buffer;
@@ -67,4 +80,5 @@ class GFXcanvas16 {
 
  private:
   const uint16_t width_, height_;
+  uint8_t rotation_ = 0;
 };

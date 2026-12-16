@@ -21,7 +21,13 @@ Select **one attached display**. Each build constructs and drives only its selec
 
 For **PlatformIO**, select the matching environment in the table; changing the header alone does not change an environment's library dependencies. For example, `pio run -e esp32s3-n16r8-parallel` validates the existing shield without editing the default. The existing numeric selections `1` and `2` retain their meaning. The project selects the matching library per environment; **Arduino IDE** discovers the selected backend from the header selection. For TFT_eSPI profiles, `build_opt.h` supplies the driver and pins consistently to sketch and library compilation. LovyanGFX uses the explicit project-local configuration in `RadioSpiDisplay.h`.
 
-Set `RADIO_DISPLAY_ROTATION` in `DisplayProfile.h` to `180` for the opposite landscape orientation, then rebuild and upload. The default is `0`. The setting applies to all three displays and touch coordinates follow the screen using the existing calibration. In PlatformIO, `-DRADIO_DISPLAY_ROTATION=180` also works as a build flag.
+Set the following directive in `DisplayProfile.h` for the opposite landscape orientation, then rebuild and upload. Use `0` for the default orientation.
+
+```cpp
+#define RADIO_DISPLAY_ROTATION 180
+```
+
+The SPI ILI9341 flips the rendered frame while keeping its original panel orientation. The other profiles rotate the panel, and parallel-shield touch follows the screen using its existing calibration. PlatformIO also accepts `-DRADIO_DISPLAY_ROTATION=180`. In Serial Monitor at 115200 baud, send `?` to check the compiled display and angle in the `display:` line.
 
 ## Hardware and wiring
 
@@ -120,6 +126,8 @@ For a different board with a physically identified **XPT2046**, select `RADIO_TO
 | SCK / SCL | 12 |
 | DC / A0 | 13 |
 | RESET | 14 |
+
+The ST7735 profile uses the ESP32-S3's SPI3 host with MISO disabled.
 
 Use a common ground. Encoder inputs use internal pull-ups and the button closes to ground. The ST7735 uses the original black-tab initialization. Match power and backlight wiring to the actual breakout modules. GPIO 19/20 remain available for native USB. OPI PSRAM must be enabled: either 2.4-inch display's RGB565 framebuffer occupies 153,600 bytes in PSRAM so that display storage does not consume the audio/network tasks' internal heap.
 

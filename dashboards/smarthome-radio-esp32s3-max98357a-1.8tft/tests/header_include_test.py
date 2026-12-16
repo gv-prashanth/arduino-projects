@@ -57,7 +57,7 @@ int main() { return librarySetup() == expectedSetup ? 0 : 1; }
 #error "Display library did not receive the project configuration"
 #endif
 #if RADIO_DISPLAY == RADIO_DISPLAY_SPI_24
-#if defined(USER_SETUP_LOADED) || defined(ILI9341_DRIVER) || defined(ST7735_DRIVER) || defined(TFT_PARALLEL_8_BIT)
+#if defined(USER_SETUP_LOADED) || defined(ILI9341_DRIVER) || defined(ST7735_DRIVER) || defined(TFT_PARALLEL_8_BIT) || defined(USE_HSPI_PORT)
 #error "The LovyanGFX profile activated a TFT_eSPI driver"
 #endif
 #else
@@ -68,8 +68,8 @@ int main() { return librarySetup() == expectedSetup ? 0 : 1; }
 #ifndef ILI9341_DRIVER
 #error "Shield driver missing in library compilation"
 #endif
-#ifdef ST7735_DRIVER
-#error "Both display drivers selected"
+#if defined(ST7735_DRIVER) || defined(USE_HSPI_PORT)
+#error "The parallel profile activated the ST7735 SPI setup"
 #endif
 #else
 #ifndef ST7735_DRIVER
@@ -77,6 +77,9 @@ int main() { return librarySetup() == expectedSetup ? 0 : 1; }
 #endif
 #ifdef ILI9341_DRIVER
 #error "Both display drivers selected"
+#endif
+#if !defined(USE_HSPI_PORT) || TFT_MISO != -1
+#error "The ST7735 profile requires the ESP32-S3 write-only HSPI setup"
 #endif
 #endif
 #endif

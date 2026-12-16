@@ -30,7 +30,9 @@
 namespace RadioDisplay {
 constexpr bool LargeDisplay = RADIO_DISPLAY != RADIO_DISPLAY_ST7735_18;
 constexpr bool Rotate180 = RADIO_DISPLAY_ROTATION == 180;
-constexpr int PanelRotation = Rotate180 ? 3 : 1;
+// Keep the SPI ILI9341 in its tested panel orientation and flip its frame.
+constexpr bool RotateFrame180 = RADIO_DISPLAY == RADIO_DISPLAY_SPI_24 && Rotate180;
+constexpr int PanelRotation = Rotate180 && !RotateFrame180 ? 3 : 1;
 // Proven SPI ILI9341 wiring from the supplied working LovyanGFX sketch.
 // No reset, readback or controllable backlight pin is connected.
 constexpr int SpiCs = 10, SpiMosi = 11, SpiClock = 12, SpiMiso = -1;

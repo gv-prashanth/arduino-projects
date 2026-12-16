@@ -10,6 +10,12 @@
 #define TFT_DRIVER 0x7735
 #endif
 
+#if !defined(TFT_PARALLEL_8_BIT) && !defined(USE_HSPI_PORT) && TFT_MISO == -1
+// TFT_eSPI 2.5.43 aliases a missing MISO to MOSI on its ESP32-S3 FSPI path.
+#undef TFT_MISO
+#define TFT_MISO TFT_MOSI
+#endif
+
 struct setup_t {
   uint32_t setup_id = 0;
   uint16_t tft_driver = 0;
@@ -31,7 +37,7 @@ class TFT_eSPI {
   void getSetup(setup_t& result) {
     auto& state = FakeHardware::state();
     ++state.setupCalls;
-    result.setup_id = state.setupMismatch ? 0 : USER_SETUP_ID;
+    result.setup_id = state.setupMismatch ? staleSetupId : USER_SETUP_ID;
     result.tft_driver = state.wrongController ? 0 : TFT_DRIVER;
     result.tft_width = state.wrongGeometry ? 1 : RadioDisplay::ScreenHeight;
     result.tft_height = RadioDisplay::ScreenWidth;
@@ -49,9 +55,16 @@ class TFT_eSPI {
 #endif
   }
   void init() {
-    ++FakeHardware::state().initCalls;
+    auto& state = FakeHardware::state();
+    ++state.initCalls;
 #ifndef TFT_PARALLEL_8_BIT
-    ++FakeHardware::state().spiCalls;
+    ++state.spiCalls;
+#ifdef USE_HSPI_PORT
+    state.spiHost = 2; // IDF's SPI3_HOST
+#else
+    state.spiHost = 1; // IDF's SPI2_HOST
+#endif
+    state.spiMiso = TFT_MISO;
 #endif
   }
   void setRotation(int rotation) { FakeHardware::state().rotation = rotation; }
@@ -70,4 +83,10 @@ class TFT_eSPI {
     ++FakeHardware::state().bulkFrames;
     FakeHardware::state().frameWidth = width; FakeHardware::state().frameHeight = height;
   }
+ private:
+#ifdef ST7735_DRIVER
+  static constexpr uint32_t staleSetupId = 0x475402UL; // Old ST7735 FSPI library build.
+#else
+  static constexpr uint32_t staleSetupId = 0;
+#endif
 };

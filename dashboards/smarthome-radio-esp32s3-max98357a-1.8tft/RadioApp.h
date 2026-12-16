@@ -1164,14 +1164,19 @@ inline void serviceAudio() {
     }
   } else candidateSince = 0;
 }
+inline void printDisplayConfiguration() {
+  Serial.printf("display: %s, rotation=%d degrees (%s), %u x %u, frame %u bytes%s\n",
+                radioDisplay.driverName(), RADIO_DISPLAY_ROTATION,
+                RadioDisplay::RotateFrame180 ? "framebuffer" : "panel",
+                RadioDisplay::ScreenWidth, RadioDisplay::ScreenHeight,
+                RadioDisplay::ScreenWidth * RadioDisplay::ScreenHeight * unsigned(sizeof(uint16_t)),
+                RadioDisplay::LargeDisplay ? " in PSRAM" : "");
+}
 inline void printDiagnostics() {
   Serial.printf("GTS Radio: uptime=%lu s heap=%u PSRAM=%u Wi-Fi=%s audio=%s\n",
                 static_cast<unsigned long>(millis() / 1000), ESP.getFreeHeap(), ESP.getPsramSize(),
                 online ? "connected" : "offline", RadioAudio::stateName(playback.state));
-  Serial.printf("display: %s; %u x %u; frame %u bytes%s\n", radioDisplay.driverName(),
-                RadioDisplay::ScreenWidth, RadioDisplay::ScreenHeight,
-                RadioDisplay::ScreenWidth * RadioDisplay::ScreenHeight * unsigned(sizeof(uint16_t)),
-                RadioDisplay::LargeDisplay ? " in PSRAM" : "");
+  printDisplayConfiguration();
   Serial.printf("display: %s%s%s; startup: %s\n", displayReady ? "ready" : "unavailable",
                 radioDisplay.error()[0] ? "; " : "", radioDisplay.error(),
                 initializationError[0] ? initializationError : "OK");
@@ -1214,18 +1219,25 @@ inline void printDiagnostics() {
 }
 inline void setup() {
   Serial.begin(115200);
+  printDisplayConfiguration();
   displayReady = radioDisplay.begin();
   if (!displayReady) {
     strlcpy(initializationError, radioDisplay.error(), sizeof(initializationError));
     Serial.printf("display: %s\n", initializationError);
     return;
   }
-  radioDisplay.showMessage("GTS RADIO", "Starting radio...");
+  if (!RadioDisplay::RotateFrame180) radioDisplay.showMessage("GTS RADIO", "Starting radio...");
   if (!canvas.allocate()) {
     strlcpy(initializationError, "Display allocation failed", sizeof(initializationError));
     Serial.printf("display: %s; enable OPI PSRAM for the TFT shield\n", initializationError);
     radioDisplay.showMessage("Display memory failed", RadioDisplay::LargeDisplay ? "Enable OPI PSRAM" : "Restart the radio");
     return;
+  }
+  if (RadioDisplay::RotateFrame180) {
+    canvas.fillScreen(0);
+    text(RadioDisplay::ContentLeft, 18, RadioDisplay::ContentWidth, "GTS RADIO", 0xffff, 2);
+    text(RadioDisplay::ContentLeft, 62, RadioDisplay::ContentWidth, "Starting radio...", 0xffe0, 2);
+    radioDisplay.present(canvas.getBuffer());
   }
   RadioStorage::WifiCredentials credentials;
   storage.load(settings, lastGood, credentials);
