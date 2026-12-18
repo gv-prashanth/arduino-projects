@@ -2,7 +2,7 @@
 
 #include <Adafruit_GFX.h>
 #include <esp_heap_caps.h>
-#include "DisplayProfile.h"
+#include "DisplayRotation.h"
 
 namespace RadioDisplay {
 // A shield frame is 150 KiB. Keep it out of the internal RAM used by the

@@ -27,7 +27,7 @@ def main():
         library = directory / "installed library"
         for path in (original, copied, library):
             path.mkdir(parents=True)
-        for name in ("DisplayProfile.h", "RadioTftSetup.h"):
+        for name in ("DisplayProfile.h", "DisplayRotation.h", "RadioTftSetup.h"):
             # Arduino compiles a copied sketch, while -include can resolve the
             # original via its global sketch include path. These must be real
             # separate files, not links that #pragma once can identify as one.
@@ -39,11 +39,13 @@ def main():
         options = ["-I", str(original), "@" + str(build / "build_opt.h")]
 
         sketch = copied / "radio.ino.cpp"
-        sketch.write_text('''#include "RadioTftSetup.h"
-#include "DisplayProfile.h"
+        entry_point, _, _ = next(project.glob("*.ino")).read_text().partition('#include "RadioApp.h"')
+        sketch.write_text(entry_point + '''#include "RadioTftSetup.h"
+#include "DisplayRotation.h"
 extern unsigned long librarySetup();
 static_assert(RadioDisplay::ScreenWidth == EXPECTED_WIDTH, "Wrong display selection");
 static_assert(RadioDisplay::ScreenHeight == EXPECTED_HEIGHT, "Wrong display selection");
+static_assert(RADIO_DISPLAY_ROTATION == EXPECTED_ANGLE, "Wrong rotation from the staged sketch");
 #if RADIO_DISPLAY == RADIO_DISPLAY_SPI_24
 constexpr unsigned long expectedSetup = 3;
 #else
@@ -55,6 +57,9 @@ int main() { return librarySetup() == expectedSetup ? 0 : 1; }
         library_source.write_text('''// Configuration must arrive through build_opt.h, not a local include.
 #ifndef RADIO_DISPLAY
 #error "Display library did not receive the project configuration"
+#endif
+#ifdef RADIO_DISPLAY_ROTATION
+#error "Display library must not depend on the sketch rotation header"
 #endif
 #if RADIO_DISPLAY == RADIO_DISPLAY_SPI_24
 #if defined(USER_SETUP_LOADED) || defined(ILI9341_DRIVER) || defined(ST7735_DRIVER) || defined(TFT_PARALLEL_8_BIT) || defined(USE_HSPI_PORT)
@@ -98,9 +103,32 @@ return USER_SETUP_ID;
                 command += options + ["-DRADIO_DISPLAY=" + str(profile),
                                       "-DEXPECTED_WIDTH=" + str(width),
                                       "-DEXPECTED_HEIGHT=" + str(height),
+                                      "-DEXPECTED_ANGLE=0",
                                       str(sketch), str(library_source), "-o", str(executable)]
                 run(command, directory)
                 run([str(executable)], directory)
+
+        # The IDE can pass editor changes only to the staged sketch. An unsaved
+        # angle belongs to the sketch, while the driver profile must agree with
+        # the source on disk that the ESP32's forced library include can access.
+        rotation = copied / "DisplayRotation.h"
+        rotation.write_text(rotation.read_text().replace("RADIO_DISPLAY_ROTATION 0", "RADIO_DISPLAY_ROTATION 180"))
+        executable = directory / "editor-override"
+        command = compiler + ["-std=c++11", "-Werror"] + options + ["-DEXPECTED_ANGLE=180",
+                  str(sketch), str(library_source), "-o", str(executable)]
+        run(command + ["-DEXPECTED_WIDTH=320", "-DEXPECTED_HEIGHT=240"], directory)
+        run([str(executable)], directory)
+
+        profile = copied / "DisplayProfile.h"
+        profile.write_text(profile.read_text().replace("#define RADIO_DISPLAY RADIO_DISPLAY_SPI_24",
+                                                       "#define RADIO_DISPLAY RADIO_DISPLAY_ST7735_18"))
+        compact = command + ["-DEXPECTED_WIDTH=160", "-DEXPECTED_HEIGHT=128"]
+        result = subprocess.run(compact, cwd=directory, text=True, capture_output=True)
+        if result.returncode == 0 or "Save DisplayProfile.h in the open sketch folder" not in result.stderr:
+            raise RuntimeError("A mismatched Arduino display selection was not rejected:\n" + result.stderr)
+        shutil.copyfile(profile, original / "DisplayProfile.h")
+        run(compact, directory)
+        run([str(executable)], directory)
 
         # ESP32's recipes apply the same response file to C and assembly.
         c_source = directory / "plain.c"

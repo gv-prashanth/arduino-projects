@@ -384,7 +384,9 @@ class WifiManager {
     server_.sendHeader("Pragma", "no-cache");
     server_.sendHeader("X-Content-Type-Options", "nosniff");
     server_.sendHeader("Content-Security-Policy", "default-src 'none'; style-src 'unsafe-inline'; form-action 'self'; frame-ancestors 'none'");
-    server_.sendHeader("Referrer-Policy", "no-referrer");
+    // The same-origin form POST must retain its Origin. A no-referrer policy
+    // would make the browser send Origin: null, which handleSave rejects.
+    server_.sendHeader("Referrer-Policy", "same-origin");
     server_.sendHeader("Connection", "close");
   }
   void reply(int code, const char* message) {

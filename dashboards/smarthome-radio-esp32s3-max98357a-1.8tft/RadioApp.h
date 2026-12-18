@@ -1,5 +1,7 @@
 #pragma once
 
+#include "DisplayRotation.h"
+
 #ifdef RADIO_APP_HOST_TEST
 #include "tests/app_stubs/RadioRuntime.h"
 #else

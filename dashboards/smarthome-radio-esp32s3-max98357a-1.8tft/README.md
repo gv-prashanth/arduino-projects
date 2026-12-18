@@ -21,7 +21,7 @@ Select **one attached display**. Each build constructs and drives only its selec
 
 For **PlatformIO**, select the matching environment in the table; changing the header alone does not change an environment's library dependencies. For example, `pio run -e esp32s3-n16r8-parallel` validates the existing shield without editing the default. The existing numeric selections `1` and `2` retain their meaning. The project selects the matching library per environment; **Arduino IDE** discovers the selected backend from the header selection. For TFT_eSPI profiles, `build_opt.h` supplies the driver and pins consistently to sketch and library compilation. LovyanGFX uses the explicit project-local configuration in `RadioSpiDisplay.h`.
 
-Set the following directive in `DisplayProfile.h` for the opposite landscape orientation, then rebuild and upload. Use `0` for the default orientation.
+Set the following directive in `DisplayRotation.h` for the opposite landscape orientation, then rebuild and upload. Use `0` for the default orientation. The rotation setting is used by the sketch, so changing it lets Arduino reuse the display library, audio library and core objects from the last build.
 
 ```cpp
 #define RADIO_DISPLAY_ROTATION 180
@@ -190,6 +190,8 @@ Install **LovyanGFX 1.3.1** by **lovyan03** for the new SPI ILI9341 profile. Kee
 
 ESP32 Arduino core 3.x applies the bundled `build_opt.h` to the sketch and library source files. It includes `RadioTftSetup.h`, keeping TFT_eSPI's driver, interface, and pin definitions consistent for its two profiles. For the LovyanGFX SPI profile, that header selects no TFT_eSPI driver and the explicit `RadioSpiDisplay.h` configuration is used instead. Keep both files in the sketch directory when opening it in Arduino IDE. PlatformIO applies the same project setup through its build flags.
 
+Keep the sketch in one folder and save `DisplayProfile.h` and `DisplayRotation.h` before a normal **Upload**. A profile change can select a different display library. If the IDE is still showing the old sketch on Arduino IDE 2.3.9, update to 2.3.10 or later for the [Arduino sketch cache fix](https://github.com/arduino/arduino-cli/issues/3202). Shift-click Verify forces a clean rebuild and is useful when diagnosing a stale cache.
+
 For a standard N16R8 board, use these Arduino IDE Tools settings:
 
 | Setting | Value |
@@ -203,6 +205,7 @@ For a standard N16R8 board, use these Arduino IDE Tools settings:
 | USB Mode | Hardware CDC and JTAG |
 | USB CDC On Boot | Enabled |
 | Upload Mode | UART0 / Hardware CDC |
+| Erase All Flash Before Sketch Upload | Disabled to retain saved Wi-Fi and radio settings |
 | Port | Native Espressif USB Serial/JTAG port |
 | Serial Monitor speed | 115200 |
 

@@ -1,38 +1,29 @@
+// The Arduino entry point reads its staged selection again to check it against
+// the saved file used by the separately compiled display library.
+#if defined(GTS_RADIO_CHECK_SKETCH_DISPLAY) && defined(GTS_RADIO_DISPLAY_FROM_HEADER)
+#undef RADIO_DISPLAY
+#endif
+#ifndef RADIO_DISPLAY
+#define RADIO_DISPLAY RADIO_DISPLAY_SPI_24
+#define GTS_RADIO_DISPLAY_FROM_HEADER
+#endif
+
 #ifndef GTS_RADIO_DISPLAY_PROFILE_H
 #define GTS_RADIO_DISPLAY_PROFILE_H
 
-// Arduino IDE can include both the sketch's original header and its build
-// copy. A shared macro guard covers both paths; #pragma once alone does not.
-
-// Select ONE attached display before uploading. Both 2.4-inch displays use the
-// same 320x240 screens; the original ST7735 retains its compact 160x128 layout.
-// A build flag such as -DRADIO_DISPLAY=1 overrides the default SPI selection.
+// Select one attached display above. A build flag such as -DRADIO_DISPLAY=1
+// overrides the selection. Set the orientation in DisplayRotation.h.
 #define RADIO_DISPLAY_TFT_SHIELD_24 1
 #define RADIO_DISPLAY_ST7735_18 2
 #define RADIO_DISPLAY_SPI_24 3
-#ifndef RADIO_DISPLAY
-#define RADIO_DISPLAY RADIO_DISPLAY_SPI_24
-#endif
-
-// Landscape orientation in degrees. Use 180 to mount the display upside down.
-#ifndef RADIO_DISPLAY_ROTATION
-#define RADIO_DISPLAY_ROTATION 0
-#endif
 
 #if RADIO_DISPLAY != RADIO_DISPLAY_TFT_SHIELD_24 && RADIO_DISPLAY != RADIO_DISPLAY_ST7735_18 && RADIO_DISPLAY != RADIO_DISPLAY_SPI_24
 #error "Unsupported RADIO_DISPLAY: select RADIO_DISPLAY_SPI_24, RADIO_DISPLAY_TFT_SHIELD_24 or RADIO_DISPLAY_ST7735_18"
 #endif
-#if RADIO_DISPLAY_ROTATION != 0 && RADIO_DISPLAY_ROTATION != 180
-#error "Unsupported RADIO_DISPLAY_ROTATION: use 0 or 180"
-#endif
-
 #ifdef __cplusplus
 namespace RadioDisplay {
+constexpr int SelectedProfile = RADIO_DISPLAY;
 constexpr bool LargeDisplay = RADIO_DISPLAY != RADIO_DISPLAY_ST7735_18;
-constexpr bool Rotate180 = RADIO_DISPLAY_ROTATION == 180;
-// Keep the SPI ILI9341 in its tested panel orientation and flip its frame.
-constexpr bool RotateFrame180 = RADIO_DISPLAY == RADIO_DISPLAY_SPI_24 && Rotate180;
-constexpr int PanelRotation = Rotate180 && !RotateFrame180 ? 3 : 1;
 // Proven SPI ILI9341 wiring from the supplied working LovyanGFX sketch.
 // No reset, readback or controllable backlight pin is connected.
 constexpr int SpiCs = 10, SpiMosi = 11, SpiClock = 12, SpiMiso = -1;
@@ -59,3 +50,8 @@ constexpr int PlayerMessageTop = LargeDisplay ? 187 : 97;
 #endif
 
 #endif // GTS_RADIO_DISPLAY_PROFILE_H
+
+#if defined(GTS_RADIO_CHECK_SKETCH_DISPLAY)
+static_assert(RadioDisplay::SelectedProfile == RADIO_DISPLAY,
+              "Display profile differs between the saved file and the Arduino sketch. Save DisplayProfile.h in the open sketch folder, then upload again.");
+#endif

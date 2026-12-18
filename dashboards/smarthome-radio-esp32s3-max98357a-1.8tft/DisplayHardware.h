@@ -3,6 +3,7 @@
 #include <Arduino.h>
 #include <cstdio>
 #include "RadioTftSetup.h"
+#include "DisplayRotation.h"
 #if RADIO_DISPLAY == RADIO_DISPLAY_SPI_24
 #include "RadioSpiDisplay.h"
 #else
